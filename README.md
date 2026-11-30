@@ -15,7 +15,7 @@
 <br />
 
 <p align="center">
-  senior at stuyvesant hs, nyc • <a href="https://github.com/novus">novus nyc</a> • <a href="https://github.com/stuypulse">stuypulse</a>
+  senior at stuyvesant hs, nyc • <a href="https://github.com/novus-nyc">novus nyc</a> • <a href="https://github.com/stuypulse">stuypulse</a>
 </p>
 
 ---
