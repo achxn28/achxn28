@@ -42,7 +42,7 @@ robot code, regional wins, mentored 20+ members.
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/novus-loc-dark.png" />
-    <img src="assets/novus-loc-light.png" width="620" alt="756,228 lines of code across 139 public Novus-NYC repositories." />
+    <img src="assets/novus-loc-light.png" width="620" alt="756,228 lines of code across 139 public Novus-NYC repositories. Language breakdown: TypeScript 36.8%, HTML 26.1%, JSON 21.6%, CSS 10.7%, JavaScript 3.5%, Other 1.2%." />
   </picture>
   <p>Dec 2, 2026 snapshot of <a href="https://github.com/Novus-NYC">public Novus-NYC repositories</a>. Private and proprietary repos are excluded.</p>
 </div>
