@@ -4,10 +4,14 @@ import argparse
 import json
 import os
 import re
+import selectors
+import shutil
 import stat
+import subprocess
 import tempfile
+import time
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -149,7 +153,109 @@ def compact(n):
     return str(n)
 
 
+PROFILE_FIELDS = (
+    "lifetimeTokens", "peakDailyTokens", "longestRunningTurnSec",
+    "longestStreakDays", "currentStreakDays",
+)
+MAC_CODEX = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/"
+                 "CodexCLI.app/Contents/MacOS/codex")
+
+
+def app_server_usage(binary):
+    """Read only the account usage RPC using the official Codex executable."""
+    with tempfile.TemporaryDirectory(prefix="codex-profile-") as state:
+        env = dict(os.environ, CODEX_SQLITE_HOME=state)
+        with subprocess.Popen(
+            [binary, "app-server", "--stdio"], stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0, env=env,
+        ) as server, selectors.DefaultSelector() as selector:
+            selector.register(server.stdout, selectors.EVENT_READ)
+            buffer = bytearray()
+            deadline = time.monotonic() + 25
+
+            def reply(request, request_id):
+                server.stdin.write((json.dumps(request) + "\n").encode())
+                while True:
+                    while b"\n" in buffer:
+                        line, _, remaining = buffer.partition(b"\n")
+                        buffer[:] = remaining
+                        message = json.loads(line)
+                        if isinstance(message, dict) and message.get("id") == request_id:
+                            return message["result"]
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0 or not selector.select(remaining):
+                        raise TimeoutError
+                    data = server.stdout.read(65536)
+                    if not data or len(buffer) + len(data) > 1024 * 1024:
+                        raise ValueError
+                    buffer.extend(data)
+
+            try:
+                reply({"id": 0, "method": "initialize", "params": {
+                    "clientInfo": {"name": "codex_profile_readme", "version": "1.0.0"}
+                }}, 0)
+                server.stdin.write(b'{"method":"initialized","params":{}}\n')
+                return reply({"id": 1, "method": "account/usage/read"}, 1)
+            finally:
+                server.kill()
+
+
+def account_count(value):
+    if type(value) is not int or not 0 <= value < 2**63:
+        raise ValueError
+    return value
+
+
+def account_profile(binary, today):
+    try:
+        result = app_server_usage(binary)
+        summary = result["summary"]
+        stats = tuple(account_count(summary[key]) if summary.get(key) is not None else None
+                      for key in PROFILE_FIELDS)
+        if all(value is None for value in stats):
+            raise ValueError
+        daily = {}
+        for bucket in result["dailyUsageBuckets"]:
+            stamp = bucket["startDate"]
+            day = date.fromisoformat(stamp)
+            if stamp != day.isoformat() or day in daily or day > today:
+                raise ValueError
+            daily[day] = account_count(bucket["tokens"])
+        if not daily and stats[0]:
+            raise ValueError
+        return daily, stats
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        raise SystemExit("Could not read Codex profile activity. Check your Codex CLI sign-in and network. "
+                         "Existing cards were kept.") from None
+
+
+def profile_metrics(stats):
+    lifetime, peak, longest_task, longest_streak, current_streak = stats
+    hours, remainder = divmod(longest_task or 0, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    duration = f"{hours:,}h {minutes}m" if hours else (f"{minutes}m" if minutes else f"{seconds}s")
+    return [
+        ("lifetime tokens", "—" if lifetime is None else compact(lifetime), lifetime),
+        ("peak daily tokens", "—" if peak is None else compact(peak), peak),
+        ("longest task", "—" if longest_task is None else duration, None),
+        ("longest streak", "—" if longest_streak is None else f"{longest_streak}d", None),
+        ("current streak", "—" if current_streak is None else f"{current_streak}d", None),
+    ]
+
+
 def render(daily, inputs, outputs, sessions, today, dark):
+    current, longest = streaks(daily, today)
+    week = sum(v for d, v in daily.items() if today - 6 * DAY <= d <= today)
+    total = sum(daily.values())
+    metrics = [("total tokens", compact(total), total),
+               ("sessions", f"{sessions:,}", None), ("current streak", f"{current}d", None),
+               ("input tokens", compact(inputs), inputs), ("output tokens", compact(outputs), outputs),
+               ("last 7 days", compact(week), week), ("active days", f"{len(daily):,}", None),
+               ("longest streak", f"{longest}d", None)]
+    return render_card(daily, metrics, today, dark)
+
+
+def render_card(daily, metrics, today, dark, *, profile=False):
     bg, fg, muted, border, empty = (
         ("#0d1117", "#e6edf3", "#8b949e", "#30363d", "#21262d") if dark
         else ("#ffffff", "#24292f", "#57606a", "#d0d7de", "#ebedf0")
@@ -157,28 +263,24 @@ def render(daily, inputs, outputs, sessions, today, dark):
     colors = [empty, "#fce5da", "#f8c4ad", ACCENT, "#d87850"]
     if dark:
         colors[1:3] = ["#57382c", "#a35f44"]
-    current, longest = streaks(daily, today)
-    week = sum(v for d, v in daily.items() if today - 6 * DAY <= d <= today)
-    metrics = [("total tokens", compact(sum(daily.values()))),
-               ("sessions", f"{sessions:,}"), ("current streak", f"{current}d"),
-               ("input tokens", compact(inputs)), ("output tokens", compact(outputs)),
-               ("last 7 days", compact(week)), ("active days", f"{len(daily):,}"),
-               ("longest streak", f"{longest}d")]
-    parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 322" role="img" aria-label="Codex usage statistics">',
-             f'<rect x="0.5" y="0.5" width="779" height="321" rx="10" fill="{bg}" stroke="{border}"/>',
+    height = 287 if profile else 322
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 {height}" role="img" aria-label="Codex usage statistics">',
+             f'<rect x="0.5" y="0.5" width="779" height="{height - 1}" rx="10" fill="{bg}" stroke="{border}"/>',
              '<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">']
     def text(x, y, label, size, color, weight=400, exact=None):
         title = f"<title>{exact:,} tokens</title>" if exact is not None else ""
         parts.append(f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" font-weight="{weight}">{title}{label}</text>')
-    text(24, 34, "codex activity", 19, ACCENT if dark else "#a84f2f", 700)
-    text(24, 55, "local session history · cached input included", 11, muted)
-    exact_counts = {0: sum(daily.values()), 3: inputs, 4: outputs, 5: week}
-    for j, (label, value) in enumerate(metrics):
-        x, y = 24 + (j % 4) * 188, 79 + (j // 4) * 57
+    text(24, 34, "codex profile" if profile else "codex activity", 19, ACCENT if dark else "#a84f2f", 700)
+    subtitle = "ChatGPT account activity" if profile else "local session history · cached input included"
+    text(24, 55, subtitle, 11, muted)
+    columns, spacing = (5, 149) if profile else (4, 188)
+    for j, (label, value, exact) in enumerate(metrics):
+        x, y = 24 + (j % columns) * spacing, 79 + (j // columns) * 57
         text(x, y, label, 12, muted)
-        text(x, y + 25, value, 24, fg, 600, exact_counts.get(j))
-    parts.append(f'<path d="M24 177 H756" stroke="{border}"/>')
-    text(24, 198, "token activity · last 365 days", 12, fg, 600)
+        text(x, y + 25, value, 24, fg, 600, exact)
+    divider = 121 if profile else 177
+    parts.append(f'<path d="M24 {divider} H756" stroke="{border}"/>')
+    text(24, 198 if not profile else 143, "token activity · last 365 days", 12, fg, 600)
     start = today - 364 * DAY
     start -= DAY * ((start.weekday() + 1) % 7)
     positive = sorted(v for d, v in daily.items() if today - 364 * DAY <= d <= today and v > 0)
@@ -189,13 +291,17 @@ def render(daily, inputs, outputs, sessions, today, dark):
             continue
         value = daily.get(d, 0)
         level = 1 + sum(value > t for t in thresholds) if value else 0
-        x, y = 24 + (j // 7) * 13.8, 210 + (j % 7) * 12
+        x, y = 24 + (j // 7) * 13.8, (164 if profile else 210) + (j % 7) * 12
+        if profile and d.day == 1:
+            text(f"{x:.1f}", 254, d.strftime("%b"), 9, muted)
         parts.append(f'<rect x="{x:.1f}" y="{y}" width="10" height="10" rx="2" fill="{colors[level]}"><title>{d.isoformat()}: {value:,} tokens</title></rect>')
-    text(24, 308, f"through {today.isoformat()} · eastern time", 10, muted)
-    text(630, 308, "less", 10, muted)
+    footer = f"snapshot {today.isoformat()}" if profile else f"through {today.isoformat()} · eastern time"
+    footer_y = height - 14
+    text(24, footer_y, footer, 10, muted)
+    text(630, footer_y, "less", 10, muted)
     for j, color in enumerate(colors):
-        parts.append(f'<rect x="{658 + j * 13}" y="299" width="10" height="10" rx="2" fill="{color}"/>')
-    text(725, 308, "more", 10, muted)
+        parts.append(f'<rect x="{658 + j * 13}" y="{footer_y - 9}" width="10" height="10" rx="2" fill="{color}"/>')
+    text(725, footer_y, "more", 10, muted)
     return "\n".join(parts) + "\n</g></svg>\n"
 
 
@@ -214,19 +320,39 @@ def write_card(path, svg):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--codex-home", type=Path, default=Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")))
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--codex-home", type=Path, help="Collect local rollout logs from this directory.")
+    source.add_argument("--profile", action="store_true", help="Read the signed-in ChatGPT account's Codex profile stats.")
+    parser.add_argument("--codex-bin", type=Path, help="Path to the official Codex CLI for --profile.")
     args = parser.parse_args()
-    cutoff = datetime.now(TZ)
-    daily, inputs, outputs, sessions = collect(args.codex_home.expanduser(), cutoff)
-    if not daily:
-        raise SystemExit("No usable local token events. Existing cards were kept.")
-    today = cutoff.date()
+    if args.codex_bin and not args.profile:
+        parser.error("--codex-bin requires --profile")
+    if args.profile:
+        today = datetime.now(timezone.utc).date()
+        binary = args.codex_bin or shutil.which("codex") or (MAC_CODEX if MAC_CODEX.is_file() else None)
+        if binary is None:
+            raise SystemExit("An official Codex CLI is required for --profile.")
+        daily, stats = account_profile(str(Path(binary).expanduser().resolve()), today)
+    else:
+        cutoff = datetime.now(TZ)
+        home = args.codex_home or Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+        daily, inputs, outputs, sessions = collect(home.expanduser(), cutoff)
+        if not daily:
+            raise SystemExit("No usable local token events. Existing cards were kept.")
+        today = cutoff.date()
     paths = tuple(REPO / filename for filename in ASSETS)
     if any(path.parent.is_symlink() or path.is_symlink() for path in paths):
         raise SystemExit("Card paths must not be symlinks.")
     for path, dark in zip(paths, (False, True)):
         path.parent.mkdir(exist_ok=True)
-        write_card(path, render(daily, inputs, outputs, sessions, today, dark))
+        svg = (render_card(daily, profile_metrics(stats), today, dark, profile=True) if args.profile
+               else render(daily, inputs, outputs, sessions, today, dark))
+        write_card(path, svg)
+    if args.profile:
+        print(f"Profile snapshot {today.isoformat()} ({sum(bool(value) for value in daily.values()):,} active dates returned)")
+        for (label, value, exact) in profile_metrics(stats):
+            print(f"{label}: {value if exact is None else f'{exact:,}'}")
+        return
     current, longest = streaks(daily, today)
     week = sum(v for d, v in daily.items() if today - 6 * DAY <= d <= today)
     print(f"Through {today.isoformat()} (Eastern time)")

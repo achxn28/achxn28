@@ -1,7 +1,32 @@
 # Codex stats
 
-From the profile repository on your Mac, run this with Python 3.11+ and
-system timezone data.
+Use Python 3.11+ from the profile repository on your Mac.
+
+## Refresh from the Codex profile
+
+```sh
+python3 scripts/codex_stats.py --profile
+git diff -- assets/codex-stats-light.svg assets/codex-stats-dark.svg
+```
+
+This uses the official Codex CLI on your PATH or the copy bundled with
+ChatGPT Desktop on macOS. Use `--codex-bin` to select another installation.
+Sign in to Codex with the ChatGPT account and workspace you want to show.
+The collector calls the documented App Server `account/usage/read` method
+using the CLI's existing sign-in.
+
+The profile cards include lifetime tokens, peak daily tokens, longest
+task, both streaks, and a heatmap based on the returned daily buckets.
+Missing summary metrics display as a dash. The collector keeps the last
+published cards available if the request fails or daily buckets are
+unavailable. It writes only the two SVGs for review and manual publishing.
+Daily counts appear in the SVG tooltips. The published cards do not include
+conversations or project data.
+
+## Refresh from local rollout logs
+
+Use this mode for the history stored on your Mac. It requires system
+timezone data.
 
 ```sh
 python3 scripts/codex_stats.py
