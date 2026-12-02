@@ -63,6 +63,18 @@ robot code, regional wins, mentored 20+ members.
 
 ---
 
+### codex stats
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/codex-stats-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/codex-stats-light.svg" />
+    <img src="assets/codex-stats-light.svg" width="100%" alt="Codex token usage, sessions, streaks and activity calendar" />
+  </picture>
+</p>
+
+---
+
 <h3 align="center">recent languages</h3>
 
 <p align="center">my commits in public pushes from the last 14 days. percentages reflect lines added and removed.</p>
