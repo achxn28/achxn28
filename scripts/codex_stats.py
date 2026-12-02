@@ -3,10 +3,9 @@
 import argparse
 import json
 import os
-import plistlib
 import re
-import subprocess
-import sys
+import stat
+import tempfile
 from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -15,6 +14,8 @@ from zoneinfo import ZoneInfo
 REPO = Path(__file__).resolve().parents[1]
 TZ = ZoneInfo("America/New_York")
 DAY = timedelta(days=1)
+ACCENT = "#F2A687"
+ZERO = (0, 0, 0)
 FIELDS = ("input_tokens", "output_tokens", "total_tokens")
 ASSETS = ("assets/codex-stats-light.svg", "assets/codex-stats-dark.svg")
 
@@ -22,65 +23,107 @@ ASSETS = ("assets/codex-stats-light.svg", "assets/codex-stats-dark.svg")
 def usage(value):
     if not isinstance(value, dict):
         return None
-    i, o = (max(0, int(value.get(k) or 0)) for k in FIELDS[:2])
-    t = max(0, int(value.get("total_tokens") or i + o))
-    return i, o, t
+    counts = tuple(value.get(field) for field in FIELDS)
+    if any(type(count) is not int or count < 0 for count in counts):
+        return None
+    inputs, outputs, total = counts
+    if total == inputs + outputs:
+        return counts
+    return None
 
 
-def collect(home):
+def rollouts(home):
     files = {}
     for root in (home / "sessions", home / "archived_sessions"):
-        for path in root.rglob("rollout-*.jsonl"):
-            match = re.search(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", path.name)
-            sid = match.group() if match else path.name
-            if sid not in files or path.stat().st_size > files[sid].stat().st_size:
-                files[sid] = path
+        if root.is_symlink():
+            continue
+        for directory, _, names in os.walk(root, followlinks=False):
+            for name in names:
+                if not (name.startswith("rollout-") and name.endswith(".jsonl")):
+                    continue
+                path = Path(directory) / name
+                try:
+                    metadata = path.lstat()
+                except FileNotFoundError:
+                    continue  # Codex may archive a rollout during discovery.
+                if not stat.S_ISREG(metadata.st_mode):
+                    continue
+                match = re.search(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?=\.jsonl$)", name, re.I)
+                session = match[0].lower() if match else name
+                files.setdefault(session, []).append((metadata.st_size, path))
+    return files.values()
+
+
+def token_records(handle, cutoff):
+    for line in handle:
+        if b'"token_count"' not in line:
+            continue
+        try:
+            event = json.loads(line)
+            if event.get("type") != "event_msg":
+                continue
+            payload = event["payload"]
+            if payload.get("type") != "token_count" or payload.get("info") is None:
+                continue
+            stamp = datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
+            if stamp.tzinfo is None or stamp > cutoff:
+                continue
+            info = payload["info"]
+            yield stamp, usage(info.get("total_token_usage")), usage(info.get("last_token_usage"))
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError, RecursionError):
+            continue
+
+
+def session_usage(handle, cutoff):
+    previous = ZERO
+    pending = ZERO
+    seen = set()
+    for stamp, current, last in token_records(handle, cutoff):
+        key = (stamp, current, last)
+        if key in seen:
+            continue
+        seen.add(key)
+        if current is None:
+            if last is None:
+                continue
+            pending = tuple(a + b for a, b in zip(pending, last))
+            delta = last
+        else:
+            if current == previous:
+                continue  # Rate-limit events can repeat the full snapshot.
+            increment = tuple(a - b for a, b in zip(current, previous))
+            if current == last and current[2] and increment != last:
+                increment = current  # A new counter starts with one response.
+            delta = tuple(a - b for a, b in zip(increment, pending))
+            if any(count < 0 for count in delta):
+                continue  # An unexplained reset or stale snapshot.
+            previous, pending = current, ZERO
+        if delta[2]:
+            yield stamp.astimezone(TZ).date(), delta
+
+
+def collect(home, cutoff):
     daily = defaultdict(int)
     inputs = outputs = sessions = 0
-    for path in files.values():
-        previous = None
-        seen = set()
-        active = False
-        with path.open(encoding="utf-8", errors="replace") as handle:
-            for line in handle:
-                if '"token_count"' not in line:
+    for candidates in rollouts(home):
+        for _, path in sorted(candidates, reverse=True):
+            try:
+                fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except FileNotFoundError:
+                continue
+            except OSError:
+                raise SystemExit("A Codex rollout could not be opened safely.") from None
+            active = False
+            with os.fdopen(fd, "rb") as handle:
+                if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
                     continue
-                try:
-                    event = json.loads(line)
-                    payload = event.get("payload") or {}
-                    if event.get("type") != "event_msg" or payload.get("type") != "token_count":
-                        continue
-                    info = payload.get("info") or {}
-                    stamp = event["timestamp"]
-                    day = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(TZ).date()
-                    current = usage(info.get("total_token_usage"))
-                    last = usage(info.get("last_token_usage"))
-                    key = (stamp, current, last)
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    if current is not None:
-                        if previous is None:
-                            delta = current
-                        elif all(a >= b for a, b in zip(current, previous)):
-                            delta = tuple(a - b for a, b in zip(current, previous))
-                        else:
-                            # Ignore regressing snapshots rather than count an entire session again.
-                            continue
-                        previous = current
-                    elif last is not None:
-                        delta = last
-                    else:
-                        continue
-                except (ValueError, TypeError, KeyError, AttributeError):
-                    continue
-                i, o, t = delta
-                if t > 0:
-                    daily[day] += t
+                for day, (i, o, total) in session_usage(handle, cutoff):
+                    daily[day] += total
                     inputs += i
                     outputs += o
                     active = True
-        sessions += int(active)
+            sessions += int(active)
+            break
     return daily, inputs, outputs, sessions
 
 
@@ -111,7 +154,7 @@ def render(daily, inputs, outputs, sessions, today, dark):
         ("#0d1117", "#e6edf3", "#8b949e", "#30363d", "#21262d") if dark
         else ("#ffffff", "#24292f", "#57606a", "#d0d7de", "#ebedf0")
     )
-    colors = [empty, "#fce5da", "#f8c4ad", "#f2a687", "#d87850"]
+    colors = [empty, "#fce5da", "#f8c4ad", ACCENT, "#d87850"]
     if dark:
         colors[1:3] = ["#57382c", "#a35f44"]
     current, longest = streaks(daily, today)
@@ -124,19 +167,21 @@ def render(daily, inputs, outputs, sessions, today, dark):
     parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 322" role="img" aria-label="Codex usage statistics">',
              f'<rect x="0.5" y="0.5" width="779" height="321" rx="10" fill="{bg}" stroke="{border}"/>',
              '<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">']
-    def text(x, y, label, size, color, weight=400):
-        parts.append(f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" font-weight="{weight}">{label}</text>')
-    text(24, 34, "codex activity", 19, "#f2a687" if dark else "#a84f2f", 700)
+    def text(x, y, label, size, color, weight=400, exact=None):
+        title = f"<title>{exact:,} tokens</title>" if exact is not None else ""
+        parts.append(f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" font-weight="{weight}">{title}{label}</text>')
+    text(24, 34, "codex activity", 19, ACCENT if dark else "#a84f2f", 700)
     text(24, 55, "local session history · cached input included", 11, muted)
+    exact_counts = {0: sum(daily.values()), 3: inputs, 4: outputs, 5: week}
     for j, (label, value) in enumerate(metrics):
         x, y = 24 + (j % 4) * 188, 79 + (j // 4) * 57
         text(x, y, label, 12, muted)
-        text(x, y + 25, value, 24, fg, 600)
+        text(x, y + 25, value, 24, fg, 600, exact_counts.get(j))
     parts.append(f'<path d="M24 177 H756" stroke="{border}"/>')
     text(24, 198, "token activity · last 365 days", 12, fg, 600)
     start = today - 364 * DAY
     start -= DAY * ((start.weekday() + 1) % 7)
-    positive = sorted(v for d, v in daily.items() if start <= d <= today and v > 0)
+    positive = sorted(v for d, v in daily.items() if today - 364 * DAY <= d <= today and v > 0)
     thresholds = [positive[(len(positive)-1)*q//4] for q in (1, 2, 3)] if positive else [0, 0, 0]
     for j in range((today - start).days + 1):
         d = start + j * DAY
@@ -154,68 +199,40 @@ def render(daily, inputs, outputs, sessions, today, dark):
     return "\n".join(parts) + "\n</g></svg>\n"
 
 
-def git(*args):
-    return subprocess.check_output(["/usr/bin/git", *args], cwd=REPO, text=True).strip()
-
-
-def publish_prepare():
-    if git("status", "--porcelain") or git("branch", "--show-current") != "main":
-        raise SystemExit("Use a clean, dedicated clone on main.")
-    git("fetch", "origin", "main")
-    git("merge", "--ff-only", "origin/main")
-    if git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
-        raise SystemExit("Local branch has unpublished commits; refusing to push.")
-
-
-def install():
-    if sys.platform != "darwin":
-        raise SystemExit("LaunchAgent installation is macOS only.")
-    label = "com.achxn28.codex-stats"
-    folder = Path.home() / "Library" / "LaunchAgents"
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / (label + ".plist")
-    domain = f"gui/{os.getuid()}"
-    subprocess.run(["launchctl", "bootout", f"{domain}/{label}"], capture_output=True)
-    path.write_bytes(plistlib.dumps({
-        "Label": label,
-        "ProgramArguments": [sys.executable, str(Path(__file__).resolve()), "--publish"],
-        "WorkingDirectory": str(REPO),
-        "StartInterval": 21600,
-        "RunAtLoad": True,
-        "StandardOutPath": str(Path.home() / "Library/Logs/codex-stats.log"),
-        "StandardErrorPath": str(Path.home() / "Library/Logs/codex-stats-error.log"),
-        "EnvironmentVariables": {"PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
-                                 "CODEX_HOME": os.environ.get("CODEX_HOME", str(Path.home() / ".codex"))}
-    }))
-    subprocess.run(["launchctl", "bootstrap", domain, str(path)], check=True)
-    print("Installed six-hour refresh.")
+def write_card(path, svg):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                     prefix=".codex-stats-", delete=False) as handle:
+        temporary = Path(handle.name)
+        try:
+            handle.write(svg)
+            handle.close()
+            temporary.chmod(0o644)
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--codex-home", type=Path, default=Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")))
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--publish", action="store_true")
-    mode.add_argument("--install", action="store_true")
     args = parser.parse_args()
-    if args.install:
-        install()
-        return
-    if args.publish:
-        publish_prepare()
-    daily, inputs, outputs, sessions = collect(args.codex_home.expanduser())
+    cutoff = datetime.now(TZ)
+    daily, inputs, outputs, sessions = collect(args.codex_home.expanduser(), cutoff)
     if not daily:
-        raise SystemExit("No usable local token events; existing cards left untouched.")
-    today = datetime.now(TZ).date()
-    for filename, dark in zip(ASSETS, (False, True)):
-        path = REPO / filename
+        raise SystemExit("No usable local token events. Existing cards were kept.")
+    today = cutoff.date()
+    paths = tuple(REPO / filename for filename in ASSETS)
+    if any(path.parent.is_symlink() or path.is_symlink() for path in paths):
+        raise SystemExit("Card paths must not be symlinks.")
+    for path, dark in zip(paths, (False, True)):
         path.parent.mkdir(exist_ok=True)
-        path.write_text(render(daily, inputs, outputs, sessions, today, dark), encoding="utf-8")
-    print(f"Generated cards from {sessions:,} sessions.")
-    if args.publish and git("status", "--porcelain", "--", *ASSETS):
-        git("add", "--", *ASSETS)
-        git("commit", "--only", "-m", "chore: refresh codex stats", "--", *ASSETS)
-        git("push", "origin", "HEAD:main")
+        write_card(path, render(daily, inputs, outputs, sessions, today, dark))
+    current, longest = streaks(daily, today)
+    week = sum(v for d, v in daily.items() if today - 6 * DAY <= d <= today)
+    print(f"Through {today.isoformat()} (Eastern time)")
+    print(f"{sum(daily.values()):,} tokens ({inputs:,} input, {outputs:,} output)")
+    print(f"{sessions:,} sessions, {len(daily):,} active days, {week:,} tokens in the last 7 days")
+    print(f"Current streak {current} days, longest streak {longest} days")
 
 
 if __name__ == "__main__":

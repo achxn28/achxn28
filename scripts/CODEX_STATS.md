@@ -1,43 +1,30 @@
 # Codex stats
 
-On your Mac, use a dedicated clone of this repository with authenticated Git
-access and Python 3.9+ (with system timezone data). Do not use a clone with
-uncommitted work.
+From the profile repository on your Mac, run this with Python 3.11+ and
+system timezone data.
 
 ```sh
-git clone https://github.com/achxn28/achxn28.git ~/codex-profile-stats
-cd ~/codex-profile-stats
-python3 scripts/codex_stats.py --publish
-python3 scripts/codex_stats.py --install
+python3 scripts/codex_stats.py
+git diff -- assets/codex-stats-light.svg assets/codex-stats-dark.svg
 ```
 
-The first command with --publish generates and pushes both SVG cards.
---install registers a per-user macOS LaunchAgent that runs at login and
-approximately every six hours while the Mac is available. Git authentication
-must work noninteractively under launchd.
+The collector reads local rollout JSONL files and writes the light and dark
+SVGs. The cards contain aggregate counts and daily token totals. Review both
+SVGs before committing and pushing them.
 
-The job checks for a clean main branch and fast-forwards from origin before
-generating the cards. It commits only the two SVGs. It does not publish logs,
-prompts, paths, session identifiers or project names.
+## What the cards measure
 
-To stop the scheduled job:
-
-```sh
-launchctl bootout gui/$(id -u)/com.achxn28.codex-stats
-rm ~/Library/LaunchAgents/com.achxn28.codex-stats.plist
-```
-
-Logs: ~/Library/Logs/codex-stats.log and codex-stats-error.log.
-
-Data coverage: local rollout JSONL files under CODEX_HOME (defaults to
-~/.codex), including archived_sessions. Cumulative counters are differenced
-within each deduplicated rollout. Sessions are counted only when a positive
-token event is recorded. Days use America/New_York; current streak includes
-yesterday if today is not yet active. Cached input is included. The calendar
-shows 365 days, using relative activity quartiles. Cloud-only sessions,
-other devices, deleted logs, compressed archives, and unsupported schemas
-are not included. Counts are activity metrics rather than productivity.
-
-No usable events means the existing SVGs are retained. If a push fails after
-a commit, inspect the dedicated clone and manually push or reconcile that
-commit before the next scheduled refresh.
+- The scan includes `sessions` and `archived_sessions` under `~/.codex`.
+  Set `CODEX_HOME` or pass `--codex-home` to select another Codex directory.
+- Usage comes from changes in each session's cumulative token counters.
+  Repeated snapshots contribute zero tokens. The longest available copy of
+  each rollout is used if it appears in both directories.
+- Sessions are rollouts with positive token usage, including subagent
+  sessions. Input includes cached tokens. Output includes reasoning tokens
+  when Codex reports them as part of output. The cards show token volume.
+- The heatmap shows the previous 365 calendar days, including today, in
+  Eastern time. Colors use quartiles of the days with activity. The current
+  streak can end yesterday until today's first token event.
+- Cloud-only sessions, sessions kept only on other devices, deleted logs,
+  compressed archives, and unsupported events are outside this scan.
+  Sessions can continue accumulating usage after a refresh.
