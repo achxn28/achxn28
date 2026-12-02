@@ -37,16 +37,15 @@ robot code, regional wins, mentored 20+ members.
 
 ---
 
-### novus loc
+<h3 align="center">novus loc</h3>
 
-<picture>
-  <source media="(max-width: 520px)" srcset="assets/novus-loc-mobile.png" />
-  <img src="assets/novus-loc.png" width="720" alt="Novus LOC: 756,228 lines of code across 139 public Novus-NYC repositories. Novus NYC has supported 340+ businesses and has 30+ community partners." />
-</picture>
-
-The Dec 2, 2026 scan covers public repositories only. Private and proprietary repositories are outside the scan scope.
-
-[Public repositories](https://github.com/Novus-NYC) · [Novus NYC impact](https://www.novusnyc.org/) · [Community partners](https://www.novusnyc.org/partners)
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/novus-loc-dark.png" />
+    <img src="assets/novus-loc-light.png" width="620" alt="756,228 lines of code across 139 public Novus-NYC repositories." />
+  </picture>
+  <p>Dec 2, 2026 snapshot of <a href="https://github.com/Novus-NYC">public Novus-NYC repositories</a>. Private and proprietary repos are excluded.</p>
+</div>
 
 ---
 
