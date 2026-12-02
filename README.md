@@ -75,32 +75,6 @@ robot code, regional wins, mentored 20+ members.
 
 ---
 
-<h3 align="center">recent languages</h3>
-
-<p align="center">my commits in public pushes from the last 14 days. percentages reflect lines added and removed.</p>
-
-<!-- RECENT-LANGUAGES:START -->
-<table align="center">
-<tr><td>
-<pre>JSON        +11.1k /     -6 ████████▊░░░░░░░░░ 47.02%
-TypeScript   +6.2k /   -552 █████▊░░░░░░░░░░░░ 28.66%
-Go           +2.8k /    -37 ██▊░░░░░░░░░░░░░░░ 11.82%
-Markdown      +831 /    -49 ▊░░░░░░░░░░░░░░░░░  3.72%
-CSS           +610 /   -113 ▊░░░░░░░░░░░░░░░░░  3.06%
-Swift         +534 /    -59 ▊░░░░░░░░░░░░░░░░░  2.51%
-JavaScript    +253 /     -5 ▊░░░░░░░░░░░░░░░░░  1.09%
-OpenAPI S…    +234 /     -0 ▊░░░░░░░░░░░░░░░░░  0.99%
-YAML          +172 /     -2 ▊░░░░░░░░░░░░░░░░░  0.74%
-SQL            +86 /     -0 ░░░░░░░░░░░░░░░░░░  0.36%
-SVG             +3 /     -3 ░░░░░░░░░░░░░░░░░░  0.03%</pre>
-</td></tr>
-</table>
-<!-- RECENT-LANGUAGES:END -->
-
-<p align="center"><sub>updated daily with <a href="https://github.com/liby/recent-languages-box">recent-languages-box</a> · limited to github's latest 300 public events</sub></p>
-
----
-
 ### activity
 
 <div align="center">
