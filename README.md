@@ -24,7 +24,7 @@
 
 **founder & executive director — [novus nyc](https://novusnyc.org/)**
 
-expanded organization to 600+ students supporting 300+ small businesses. managed creation & deployment of 250+ websites reaching 300,000+ monthly visitors.
+expanded organization to 600+ students. managed creation & deployment of 250+ websites reaching 300,000+ monthly visitors.
 work with nyc sbs, sbrn, 5 borough's chamber of commerce, 24 bids.
 
 **[google code next & team edge]**
@@ -34,6 +34,21 @@ advanced comp sci and soft dev programs building full-stack web dev app & pitchi
 **software — [frc 694 stuypulse]**
 
 robot code, regional wins, mentored 20+ members.
+
+---
+
+### novus loc
+
+| Metric | Total |
+| --- | ---: |
+| Lines of code in public Novus-NYC repos | **756,228** |
+| Public repositories scanned | **139** |
+| Businesses supported by Novus NYC | **340+** |
+| Novus NYC community partners | **30+** |
+
+The Dec 2, 2026 scan covers public repositories only. Private and proprietary repositories are outside the scan scope.
+
+[Public repositories](https://github.com/Novus-NYC) · [Novus NYC impact](https://www.novusnyc.org/) · [Community partners](https://www.novusnyc.org/partners)
 
 ---
 
