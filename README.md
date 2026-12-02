@@ -39,12 +39,10 @@ robot code, regional wins, mentored 20+ members.
 
 ### novus loc
 
-| Metric | Total |
-| --- | ---: |
-| Lines of code in public Novus-NYC repos | **756,228** |
-| Public repositories scanned | **139** |
-| Businesses supported by Novus NYC | **340+** |
-| Novus NYC community partners | **30+** |
+<picture>
+  <source media="(max-width: 520px)" srcset="assets/novus-loc-mobile.png" />
+  <img src="assets/novus-loc.png" width="720" alt="Novus LOC: 756,228 lines of code across 139 public Novus-NYC repositories. Novus NYC has supported 340+ businesses and has 30+ community partners." />
+</picture>
 
 The Dec 2, 2026 scan covers public repositories only. Private and proprietary repositories are outside the scan scope.
 
