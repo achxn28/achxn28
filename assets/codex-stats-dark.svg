@@ -4,7 +4,7 @@
 <text x="24" y="34" font-size="19" fill="#F2A687" font-weight="700">codex profile</text>
 <text x="24" y="55" font-size="11" fill="#8b949e" font-weight="400">ChatGPT account activity</text>
 <text x="24" y="79" font-size="12" fill="#8b949e" font-weight="400">lifetime tokens</text>
-<text x="24" y="104" font-size="24" fill="#e6edf3" font-weight="600"><title>4,090,142,739 tokens</title>4.1B</text>
+<text x="24" y="104" font-size="24" fill="#e6edf3" font-weight="600"><title>4,311,266,121 tokens</title>4.3B</text>
 <text x="173" y="79" font-size="12" fill="#8b949e" font-weight="400">peak daily tokens</text>
 <text x="173" y="104" font-size="24" fill="#e6edf3" font-weight="600"><title>170,895,548 tokens</title>170.9M</text>
 <text x="322" y="79" font-size="12" fill="#8b949e" font-weight="400">longest task</text>
@@ -12,14 +12,9 @@
 <text x="471" y="79" font-size="12" fill="#8b949e" font-weight="400">longest streak</text>
 <text x="471" y="104" font-size="24" fill="#e6edf3" font-weight="600">47d</text>
 <text x="620" y="79" font-size="12" fill="#8b949e" font-weight="400">current streak</text>
-<text x="620" y="104" font-size="24" fill="#e6edf3" font-weight="600">1d</text>
+<text x="620" y="104" font-size="24" fill="#e6edf3" font-weight="600">6d</text>
 <path d="M24 121 H756" stroke="#30363d"/>
 <text x="24" y="143" font-size="12" fill="#e6edf3" font-weight="600">token activity · last 365 days</text>
-<rect x="24.0" y="176" width="10" height="10" rx="2" fill="#21262d"><title>2025-12-08: 0 tokens</title></rect>
-<rect x="24.0" y="188" width="10" height="10" rx="2" fill="#21262d"><title>2025-12-09: 0 tokens</title></rect>
-<rect x="24.0" y="200" width="10" height="10" rx="2" fill="#21262d"><title>2025-12-10: 0 tokens</title></rect>
-<rect x="24.0" y="212" width="10" height="10" rx="2" fill="#21262d"><title>2025-12-11: 0 tokens</title></rect>
-<rect x="24.0" y="224" width="10" height="10" rx="2" fill="#21262d"><title>2025-12-12: 0 tokens</title></rect>
 <rect x="24.0" y="236" width="10" height="10" rx="2" fill="#21262d"><title>2025-12-13: 0 tokens</title></rect>
 <rect x="37.8" y="164" width="10" height="10" rx="2" fill="#21262d"><title>2025-12-14: 0 tokens</title></rect>
 <rect x="37.8" y="176" width="10" height="10" rx="2" fill="#21262d"><title>2025-12-15: 0 tokens</title></rect>
@@ -191,7 +186,7 @@
 <rect x="355.2" y="176" width="10" height="10" rx="2" fill="#21262d"><title>2026-05-25: 0 tokens</title></rect>
 <rect x="355.2" y="188" width="10" height="10" rx="2" fill="#F2A687"><title>2026-05-26: 13,598,153 tokens</title></rect>
 <rect x="355.2" y="200" width="10" height="10" rx="2" fill="#21262d"><title>2026-05-27: 0 tokens</title></rect>
-<rect x="355.2" y="212" width="10" height="10" rx="2" fill="#F2A687"><title>2026-05-28: 11,676,100 tokens</title></rect>
+<rect x="355.2" y="212" width="10" height="10" rx="2" fill="#a35f44"><title>2026-05-28: 11,676,100 tokens</title></rect>
 <rect x="355.2" y="224" width="10" height="10" rx="2" fill="#57382c"><title>2026-05-29: 2,740,722 tokens</title></rect>
 <rect x="355.2" y="236" width="10" height="10" rx="2" fill="#57382c"><title>2026-05-30: 1,758,784 tokens</title></rect>
 <rect x="369.0" y="164" width="10" height="10" rx="2" fill="#a35f44"><title>2026-05-31: 7,983,452 tokens</title></rect>
@@ -327,7 +322,7 @@
 <rect x="603.6" y="236" width="10" height="10" rx="2" fill="#a35f44"><title>2026-10-03: 5,569,390 tokens</title></rect>
 <rect x="617.4" y="164" width="10" height="10" rx="2" fill="#a35f44"><title>2026-10-04: 11,300,081 tokens</title></rect>
 <rect x="617.4" y="176" width="10" height="10" rx="2" fill="#57382c"><title>2026-10-05: 1,350,405 tokens</title></rect>
-<rect x="617.4" y="188" width="10" height="10" rx="2" fill="#a35f44"><title>2026-10-06: 3,834,113 tokens</title></rect>
+<rect x="617.4" y="188" width="10" height="10" rx="2" fill="#57382c"><title>2026-10-06: 3,834,113 tokens</title></rect>
 <rect x="617.4" y="200" width="10" height="10" rx="2" fill="#57382c"><title>2026-10-07: 1,173,401 tokens</title></rect>
 <rect x="617.4" y="212" width="10" height="10" rx="2" fill="#57382c"><title>2026-10-08: 1,452,641 tokens</title></rect>
 <rect x="617.4" y="224" width="10" height="10" rx="2" fill="#57382c"><title>2026-10-09: 3,654,341 tokens</title></rect>
@@ -387,12 +382,17 @@
 <text x="727.8" y="254" font-size="9" fill="#8b949e" font-weight="400">Dec</text>
 <rect x="727.8" y="188" width="10" height="10" rx="2" fill="#d87850"><title>2026-12-01: 40,792,511 tokens</title></rect>
 <rect x="727.8" y="200" width="10" height="10" rx="2" fill="#d87850"><title>2026-12-02: 120,273,276 tokens</title></rect>
-<rect x="727.8" y="212" width="10" height="10" rx="2" fill="#d87850"><title>2026-12-03: 32,220,383 tokens</title></rect>
+<rect x="727.8" y="212" width="10" height="10" rx="2" fill="#F2A687"><title>2026-12-03: 32,220,383 tokens</title></rect>
 <rect x="727.8" y="224" width="10" height="10" rx="2" fill="#d87850"><title>2026-12-04: 128,498,625 tokens</title></rect>
 <rect x="727.8" y="236" width="10" height="10" rx="2" fill="#21262d"><title>2026-12-05: 0 tokens</title></rect>
-<rect x="741.6" y="164" width="10" height="10" rx="2" fill="#F2A687"><title>2026-12-06: 18,177,311 tokens</title></rect>
-<rect x="741.6" y="176" width="10" height="10" rx="2" fill="#21262d"><title>2026-12-07: 0 tokens</title></rect>
-<text x="24" y="273" font-size="10" fill="#8b949e" font-weight="400">snapshot 2026-12-07</text>
+<rect x="741.6" y="164" width="10" height="10" rx="2" fill="#d87850"><title>2026-12-06: 43,445,739 tokens</title></rect>
+<rect x="741.6" y="176" width="10" height="10" rx="2" fill="#F2A687"><title>2026-12-07: 23,593,540 tokens</title></rect>
+<rect x="741.6" y="188" width="10" height="10" rx="2" fill="#F2A687"><title>2026-12-08: 19,965,740 tokens</title></rect>
+<rect x="741.6" y="200" width="10" height="10" rx="2" fill="#d87850"><title>2026-12-09: 82,836,969 tokens</title></rect>
+<rect x="741.6" y="212" width="10" height="10" rx="2" fill="#a35f44"><title>2026-12-10: 6,041,966 tokens</title></rect>
+<rect x="741.6" y="224" width="10" height="10" rx="2" fill="#d87850"><title>2026-12-11: 63,416,739 tokens</title></rect>
+<rect x="741.6" y="236" width="10" height="10" rx="2" fill="#21262d"><title>2026-12-12: 0 tokens</title></rect>
+<text x="24" y="273" font-size="10" fill="#8b949e" font-weight="400">snapshot 2026-12-12</text>
 <text x="630" y="273" font-size="10" fill="#8b949e" font-weight="400">less</text>
 <rect x="658" y="264" width="10" height="10" rx="2" fill="#21262d"/>
 <rect x="671" y="264" width="10" height="10" rx="2" fill="#57382c"/>
